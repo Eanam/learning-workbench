@@ -1,0 +1,14 @@
+{
+  "title": "{{TITLE}}",
+  "subtitle": "{{SUBTITLE}}",
+  "description": "{{DESCRIPTION}}",
+  "brand": ["{{BRAND_A}}", "{{BRAND_B}}"],
+  "credit_short": ["open classbook", "{{SUBJECT}}"],
+  "avatar": "✦",
+  "author": "{{AUTHOR}}",
+  "key": "{{KEY}}",
+  "lang": "en",
+  "languages": {{LANGUAGES}},
+  "palette": {},
+  "units": []
+}

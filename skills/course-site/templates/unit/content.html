@@ -1,0 +1,64 @@
+<!-- ==================================================================
+  {{NAME}} — unit source. Build with:  python build.py {{ID}}
+  One <section class="lesson"> = one lesson (one step of the stepper).
+  EVERYTHING inside a section is optional: keep only the blocks this topic needs.
+  ================================================================== -->
+
+<section class="lesson" data-title="{{FIRST_TITLE}}" data-short="{{FIRST_SHORT}}" data-badge="CONCEPT" data-time="15 min" data-level="Beginner"
+  data-sub="One sentence that says what the reader will understand by the end of this lesson.">
+
+  <!-- OPTIONAL · an interactive or animated widget, defined in widgets.js as W.example -->
+  <div class="stage" data-widget="example"></div>
+
+  <!-- the right-hand panel: a short story, the key idea, a checklist of what you'll learn -->
+  <aside class="side-src" hidden>
+    <div class="s-text"><p>Why this matters, told in two or three sentences, starting from something the reader already knows.</p></div>
+    <div class="s-key">The single sentence to remember.</div>
+    <ul class="s-learn"><li>First thing you will learn</li><li>Second thing</li><li>Third thing</li></ul>
+  </aside>
+
+  <div class="prose">
+    <h2><span class="lv basic">BASIC</span>The idea in plain words</h2>
+    <p>Start from intuition and a concrete example with real numbers.</p>
+
+    <!-- OPTIONAL · formula with hoverable symbols and code (any language listed in classbook.json) -->
+    <x-f name="Name of the formula" tag="DEFINITION">
+      \h{mu}{\mu}=\frac{1}{\h{N}{N}}\h{sum}{\sum_{i=1}^{N}}\h{x}{x}_i
+      <note>Read it aloud: “the mean is the sum of the values divided by how many there are”.</note>
+      <py>
+      mu = sum(x) / len(x)
+      </py>
+    </x-f>
+
+    <!-- OPTIONAL · animated step-by-step reveal (derivations, processes, history, algorithms) -->
+    <x-steps title="How it works" delay="1.6">
+      <step>First step, one idea per step.</step>
+      <step>Second step — maths works here too: \(a^2 + b^2 = c^2\).</step>
+      <step>Third step: the conclusion.</step>
+    </x-steps>
+
+    <h2><span class="lv core">CORE</span>Going further</h2>
+    <p>The precise version, the common mistakes, the limits of the idea.</p>
+
+    <!-- OPTIONAL · code block (inline, or from files in code/: <x-code py="file.py"/>) -->
+    <x-code><py>
+      x = [2, 4, 9]
+      print(sum(x) / len(x))   # 5.0
+    </py></x-code>
+
+    <!-- OPTIONAL · checked numeric exercise (ans = number, tol = absolute tolerance) -->
+    <x-ex id="{{ID}}-1a" ans="5" tol="0.01" lvl="Basic">What is the mean of 2, 4 and 9?
+      <hint>Add them, divide by 3.</hint><sol>(2 + 4 + 9)/3 = 5.</sol></x-ex>
+
+    <!-- OPTIONAL · multiple-choice quick check (for non-numeric subjects) -->
+    <x-mcq id="{{ID}}-1b" answer="b">Which value is most affected by one very large outlier?
+      <opt>the median</opt><opt>the mean</opt><opt>the mode</opt>
+      <why>The mean adds every value, so one huge value pulls it; the median only looks at the middle.</why></x-mcq>
+
+    <!-- OPTIONAL · an open question for reflection -->
+    <x-think>Explain in your own words why … </x-think>
+
+    <!-- OPTIONAL · links to a lab, a project or back to theory: kind = lab | project | back | note -->
+    <!-- <x-link href="../lab-01/index.html#s1" kind="lab">Try it on real data</x-link> -->
+  </div>
+</section>

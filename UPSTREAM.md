@@ -1,0 +1,2 @@
+- BloomTutor: https://github.com/Li-Evan/BloomTutor @ `f4b6601fa4e379cdce11ecdcb1ff35d396476d6e`. MIT；复制来源为本工作区此前安装的版本，SHA 为本次核对上游版本，不表示安装时已锁定该 SHA。
+- Classbook: https://github.com/2248220hub/classbook_v1 @ `2f4a51fe3eec73d59634819e4ec68f9db7d73f46`. MIT；复制来源为本工作区此前安装的版本，SHA 为本次核对上游版本，不表示安装时已锁定该 SHA。

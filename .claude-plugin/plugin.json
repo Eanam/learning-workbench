@@ -1,0 +1,11 @@
+{
+  "name": "learning-workbench",
+  "version": "0.1.0",
+  "description": "从自适应课程、交互网站到 GitHub 反馈与教学调整的学习工作台。",
+  "author": {
+    "name": "Eanam"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/Eanam/learning-workbench",
+  "homepage": "https://github.com/Eanam/learning-workbench#readme"
+}

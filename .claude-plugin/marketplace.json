@@ -1,0 +1,14 @@
+{
+  "name": "learning-workbench-marketplace",
+  "owner": {
+    "name": "Eanam"
+  },
+  "plugins": [
+    {
+      "name": "learning-workbench",
+      "source": "./",
+      "description": "课程、交互网站、部署与 Issue 反馈的学习闭环",
+      "version": "0.1.0"
+    }
+  ]
+}

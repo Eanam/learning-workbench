@@ -1,0 +1,29 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "learning-workbench",
+  "version": "0.1.0",
+  "description": "从自适应课程、交互网站到 GitHub 反馈与教学调整的学习工作台。",
+  "author": {
+    "name": "Eanam"
+  },
+  "license": "MIT",
+  "keywords": [
+    "learning",
+    "tutoring",
+    "classbook",
+    "github-pages"
+  ],
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/learning-workbench/SKILL.md",
+      "interface": {
+        "displayName": "Learning Workbench",
+        "shortDescription": "课程、互动网站、部署与答题反馈闭环",
+        "developerName": "Eanam",
+        "category": "Productivity"
+      }
+    }
+  },
+  "repository": "https://github.com/Eanam/learning-workbench",
+  "homepage": "https://github.com/Eanam/learning-workbench#readme"
+}
