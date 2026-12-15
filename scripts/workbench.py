@@ -214,8 +214,14 @@ def import_payload(root,c,p,origin):
     write_json(path,{'status':'pending_review','imported_at':now(),'origin':origin,'payload_sha256':h,'payload':p},exclusive=True)
     print('Imported:',p['submission_id'])
 
-def api(path):
-    return json.loads(subprocess.run(['gh','api',path],check=True,capture_output=True,text=True).stdout)
+def api(path,params=None):
+    # Pass GET query fields through gh's typed CLI parameters, not an ampersand URL.
+    # This avoids gh treating `&page=...` as additional CLI syntax.
+    command=['gh','api','--method','GET',path]
+    for key,value in (params or {}).items():
+        flag='--field' if isinstance(value,(int,float)) and not isinstance(value,bool) else '--raw-field'
+        command.extend([flag,f'{key}={value}'])
+    return json.loads(subprocess.run(command,check=True,capture_output=True,text=True).stdout)
 
 MAX_ATTACHMENT_BYTES=2*1024*1024
 ISSUE_SUBMISSION_RE=re.compile(r'(?im)^\s*提交 ID\s*[：:]\s*([a-f0-9-]{36})\s*$')
@@ -285,7 +291,7 @@ def sync(root,file=None,issue=None):
     if not repo or not author:raise ValueError('Configure feedback_repo and learner before syncing')
     errors=[];page=1;token=None
     while True:
-        issues=api(f'repos/{repo}/issues?state=all&per_page=100&page={page}')
+        issues=api(f'repos/{repo}/issues',{'state':'all','per_page':100,'page':page})
         for item in issues:
             if 'pull_request' in item or item['user']['login'].lower()!=author.lower():continue
             body=item.get('body') or ''

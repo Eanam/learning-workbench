@@ -76,6 +76,16 @@ class WorkbenchTests(unittest.TestCase):
    with self.assertRaisesRegex(ValueError,'does not match'):
     with contextlib.redirect_stdout(io.StringIO()):w.sync(self.root)
   self.assertFalse((self.root/'.learning/inbox'/f'{wrong["submission_id"]}.json').exists())
+ def test_github_issues_api_passes_query_as_typed_get_fields(self):
+  result=__import__('subprocess').CompletedProcess(['gh','api'],0,'[]','')
+  with patch.object(w.subprocess,'run',return_value=result) as run:
+   self.assertEqual(w.api('repos/example/course/issues',{'state':'all','per_page':100,'page':2}),[])
+  command=run.call_args.args[0]
+  self.assertEqual(command[:5],['gh','api','--method','GET','repos/example/course/issues'])
+  self.assertIn(['--raw-field','state=all'],[command[i:i+2] for i in range(len(command)-1)])
+  self.assertIn(['--field','per_page=100'],[command[i:i+2] for i in range(len(command)-1)])
+  self.assertIn(['--field','page=2'],[command[i:i+2] for i in range(len(command)-1)])
+  self.assertNotIn('&', ' '.join(command))
  def test_attachment_download_size_and_redirect_host_guards(self):
   class Response:
    headers={'Content-Length':str(w.MAX_ATTACHMENT_BYTES+1)}
