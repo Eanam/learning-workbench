@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Portable learning workflow. Local writes; GitHub feedback reads; deployment is explicit."""
 from __future__ import annotations
-import argparse, datetime as dt, hashlib, html, json, re, shutil, subprocess, sys, tempfile, os
+import argparse, datetime as dt, hashlib, html, json, re, shutil, subprocess, sys, tempfile, os, urllib.parse, urllib.request, urllib.error
 from pathlib import Path
 
 PLUGIN=Path(__file__).resolve().parents[1]
@@ -217,28 +217,97 @@ def import_payload(root,c,p,origin):
 def api(path):
     return json.loads(subprocess.run(['gh','api',path],check=True,capture_output=True,text=True).stdout)
 
+MAX_ATTACHMENT_BYTES=2*1024*1024
+ISSUE_SUBMISSION_RE=re.compile(r'(?im)^\s*提交 ID\s*[：:]\s*([a-f0-9-]{36})\s*$')
+ATTACHMENT_URL_RE=re.compile(r'https://github\.com/(?:user-attachments/files/\d+/[^\s)<>"\]]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/files/\d+/[^\s)<>"\]]+)',re.I)
+
+def issue_submission_id(body):
+    matches=ISSUE_SUBMISSION_RE.findall(body or '')
+    if len(matches)!=1:raise ValueError('Issue must contain exactly one submission ID before downloading its attachment')
+    return matches[0]
+
+def attachment_url_from_issue(body):
+    # Accept only GitHub attachment URLs; never fetch arbitrary URLs from Issue text.
+    urls=list(dict.fromkeys(ATTACHMENT_URL_RE.findall(body or '')))
+    if len(urls)!=1:raise ValueError(f'Expected exactly one GitHub JSON attachment URL; found {len(urls)}')
+    url=urls[0].rstrip('.,;')
+    parsed=urllib.parse.urlsplit(url)
+    if parsed.scheme!='https' or parsed.hostname!='github.com' or parsed.username or parsed.password or parsed.port not in (None,443):
+        raise ValueError('Attachment URL is not an allowed GitHub HTTPS URL')
+    if not parsed.path.lower().endswith('.json'):raise ValueError('GitHub attachment filename must end in .json')
+    return urllib.parse.urlunsplit(('https','github.com',parsed.path,'',''))
+
+class SafeAttachmentRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        old=urllib.parse.urlsplit(req.full_url);new=urllib.parse.urlsplit(newurl)
+        if new.scheme!='https' or new.username or new.password or new.port not in (None,443):
+            raise urllib.error.URLError('Attachment redirected to a disallowed URL')
+        host=(new.hostname or '').lower()
+        if host!='github.com' and not host.endswith('.githubusercontent.com'):
+            raise urllib.error.URLError('Attachment redirected outside GitHub asset hosts')
+        # Do not forward the GitHub API credential to a different host.
+        headers={k:v for k,v in req.headers.items() if k.lower() not in {'authorization','cookie','host'}}
+        if old.hostname==new.hostname:
+            headers.update({k:v for k,v in req.headers.items() if k.lower() in {'authorization','cookie'}})
+        return urllib.request.Request(newurl,data=req.data,headers=headers,origin_req_host=req.origin_req_host,unverifiable=True,method=req.get_method())
+
+def github_token():
+    result=subprocess.run(['gh','auth','token','--hostname','github.com'],check=True,capture_output=True,text=True)
+    token=result.stdout.strip()
+    if not token:raise ValueError('gh has no GitHub token available for attachment download')
+    return token
+
+def fetch_attachment_json(url,token,opener=None):
+    opener=opener or urllib.request.build_opener(SafeAttachmentRedirect())
+    request=urllib.request.Request(url,headers={'Authorization':'Bearer '+token,'Accept':'application/json, application/octet-stream','User-Agent':'learning-workbench'})
+    try:
+        with opener.open(request,timeout=30) as response:
+            final=urllib.parse.urlsplit(response.geturl())
+            if final.scheme!='https' or ((final.hostname or '').lower()!='github.com' and not (final.hostname or '').lower().endswith('.githubusercontent.com')):
+                raise ValueError('Attachment resolved to a disallowed host')
+            declared=response.headers.get('Content-Length')
+            if declared and int(declared)>MAX_ATTACHMENT_BYTES:raise ValueError('JSON attachment exceeds 2 MiB limit')
+            raw=response.read(MAX_ATTACHMENT_BYTES+1)
+        if len(raw)>MAX_ATTACHMENT_BYTES:raise ValueError('JSON attachment exceeds 2 MiB limit')
+        payload=json.loads(raw.decode('utf-8-sig'))
+        if not isinstance(payload,dict):raise ValueError('JSON attachment must contain an object')
+        return payload
+    except ValueError:raise
+    except Exception as exc:
+        # Do not echo tokens or potentially signed redirect URLs into the transcript.
+        raise ValueError(f'Could not fetch the verified GitHub attachment ({type(exc).__name__})') from None
+
 def sync(root,file=None,issue=None):
     root,c=load_course(root)
     if file:
         import_payload(root,c,read_json(Path(file)),{'type':'manual-file','file':Path(file).name,'repo':c.get('feedback_repo'),'issue':issue,'author_verified':False});return
     repo=c.get('feedback_repo');author=c.get('learner')
     if not repo or not author:raise ValueError('Configure feedback_repo and learner before syncing')
-    errors=[];page=1
+    errors=[];page=1;token=None
     while True:
         issues=api(f'repos/{repo}/issues?state=all&per_page=100&page={page}')
         for item in issues:
             if 'pull_request' in item or item['user']['login'].lower()!=author.lower():continue
             body=item.get('body') or ''
             if body.startswith('<!-- bloom-feedback:attachment:v1 -->'):
-                print('Download attachment after verifying author; import with --file and --issue:',item['html_url']);continue
+                try:
+                    expected_sid=issue_submission_id(body)
+                    url=attachment_url_from_issue(body)
+                    if token is None:token=github_token()
+                    payload=fetch_attachment_json(url,token)
+                    if payload.get('course_id')!=c['course_id']:continue
+                    if payload.get('submission_id')!=expected_sid:raise ValueError('Attachment submission ID does not match the verified Issue')
+                    import_payload(root,c,payload,{'type':'github-issue-attachment','repo':repo,'number':item['number'],'url':item['html_url'],'author':item['user']['login'],'author_verified':True,'attachment_url':url,'updated_at':item['updated_at']})
+                except (ValueError,TypeError,KeyError,json.JSONDecodeError) as e:errors.append(f'Issue #{item["number"]}: {e}')
+                continue
             if not body.startswith('<!-- bloom-feedback:v1 -->'):continue
             try:
                 matches=re.findall(r'^```json\s*\n(.*?)\n```\s*$',body,re.M|re.S)
                 if len(matches)!=1:raise ValueError('Expected one fenced JSON payload')
-                p=json.loads(matches[0])
-                if isinstance(p,dict) and p.get('course_id')!=c['course_id']:continue
-                import_payload(root,c,p,{'type':'github-issue','repo':repo,'number':item['number'],'url':item['html_url'],'author':item['user']['login'],'author_verified':True,'updated_at':item['updated_at']})
-            except (ValueError,TypeError,KeyError) as e:errors.append(f'Issue #{item["number"]}: {e}')
+                payload=json.loads(matches[0])
+                if isinstance(payload,dict) and payload.get('course_id')!=c['course_id']:continue
+                import_payload(root,c,payload,{'type':'github-issue','repo':repo,'number':item['number'],'url':item['html_url'],'author':item['user']['login'],'author_verified':True,'updated_at':item['updated_at']})
+            except (ValueError,TypeError,KeyError,json.JSONDecodeError) as e:errors.append(f'Issue #{item["number"]}: {e}')
         if len(issues)<100:break
         page+=1
     if errors:raise ValueError('\n'.join(errors))

@@ -53,6 +53,45 @@ class WorkbenchTests(unittest.TestCase):
   with self.assertRaises(ValueError):w.record_review(self.root,path)
   review['evidence'][0]['quote']='事件发生的可能性';w.write_json(path,review);w.record_review(self.root,path)
   with self.assertRaises(ValueError):w.record_review(self.root,path)
+ def test_attachment_issue_downloads_and_imports_automatically(self):
+  self.build();payload=self.payload();sid='55ddf871-54fe-4f92-96a8-4e96d1a6c579';payload['submission_id']=sid
+  body=f"<!-- bloom-feedback:attachment:v1 -->\n\n提交 ID：{sid}\n课程：probability / 01\n\n答案较长，请把刚下载的 JSON 文件拖入此 Issue 后发布。\n\nhttps://github.com/user-attachments/files/123456/learning-feedback-{sid}.json"
+  item={'body':body,'user':{'login':'learner'},'number':2,'html_url':'https://github.com/example/course/issues/2','updated_at':'2026-12-15T00:00:00Z'}
+  with patch.object(w,'api',return_value=[item]),patch.object(w,'github_token',return_value='test-token'),patch.object(w,'fetch_attachment_json',return_value=payload) as fetch:
+   w.sync(self.root)
+  fetch.assert_called_once_with(f'https://github.com/user-attachments/files/123456/learning-feedback-{sid}.json','test-token')
+  record=json.loads(next((self.root/'.learning/inbox').glob('*.json')).read_text())
+  self.assertEqual(record['payload'],payload);self.assertEqual(record['origin']['type'],'github-issue-attachment');self.assertTrue(record['origin']['author_verified'])
+  with patch.object(w,'api',return_value=[item]),patch.object(w,'github_token',return_value='test-token'),patch.object(w,'fetch_attachment_json',return_value=payload):w.sync(self.root)
+  self.assertEqual(len(list((self.root/'.learning/inbox').glob('*.json'))),1)
+ def test_attachment_rejects_untrusted_hosts_multiple_links_and_wrong_id(self):
+  sid='55ddf871-54fe-4f92-96a8-4e96d1a6c579'
+  for body in [f'<!-- bloom-feedback:attachment:v1 -->\n提交 ID：{sid}\nhttps://example.com/answer.json',f'<!-- bloom-feedback:attachment:v1 -->\n提交 ID：{sid}\nhttps://github.com/user-attachments/files/1/a.json\nhttps://github.com/user-attachments/files/2/b.json']:
+   with self.assertRaises(ValueError):w.attachment_url_from_issue(body)
+  with self.assertRaises(ValueError):w.attachment_url_from_issue(f'<!-- bloom-feedback:attachment:v1 -->\n提交 ID：{sid}\nhttp://github.com/user-attachments/files/1/a.json')
+  body=f'<!-- bloom-feedback:attachment:v1 -->\n提交 ID：{sid}\nhttps://github.com/user-attachments/files/1/a.json'
+  item={'body':body,'user':{'login':'learner'},'number':2,'html_url':'https://github.com/example/course/issues/2','updated_at':'2026-12-15T00:00:00Z'}
+  wrong=self.payload();wrong['submission_id']='another-submission-123'
+  with patch.object(w,'api',return_value=[item]),patch.object(w,'github_token',return_value='test-token'),patch.object(w,'fetch_attachment_json',return_value=wrong):
+   with self.assertRaisesRegex(ValueError,'does not match'):
+    with contextlib.redirect_stdout(io.StringIO()):w.sync(self.root)
+  self.assertFalse((self.root/'.learning/inbox'/f'{wrong["submission_id"]}.json').exists())
+ def test_attachment_download_size_and_redirect_host_guards(self):
+  class Response:
+   headers={'Content-Length':str(w.MAX_ATTACHMENT_BYTES+1)}
+   def __enter__(self):return self
+   def __exit__(self,*args):pass
+   def geturl(self):return 'https://github.com/user-attachments/files/1/a.json'
+   def read(self,n):return b'{}'
+  class Opener:
+   def open(self,*args,**kwargs):return Response()
+  with self.assertRaisesRegex(ValueError,'exceeds'):
+   w.fetch_attachment_json('https://github.com/user-attachments/files/1/a.json','secret-token',Opener())
+  req=__import__('urllib.request',fromlist=['Request']).Request('https://github.com/user-attachments/files/1/a.json',headers={'Authorization':'Bearer secret-token'})
+  handler=w.SafeAttachmentRedirect()
+  redirected=handler.redirect_request(req,None,302,'Found',{},'https://release-assets.githubusercontent.com/file.json')
+  self.assertNotIn('Authorization',redirected.headers)
+  with self.assertRaises(Exception):handler.redirect_request(req,None,302,'Found',{},'https://example.com/file.json')
  def test_sync_filters_authors_prs_and_other_courses(self):
   self.build();p=self.payload();body='<!-- bloom-feedback:v1 -->\n\n```json\n'+json.dumps(p)+'\n```\n';item={'body':body,'user':{'login':'learner'},'number':1,'html_url':'https://github.com/example/course/issues/1','updated_at':'2026-12-09T00:00:00Z'}
   other=copy.deepcopy(item);other['user']['login']='foreign';pr={**item,'pull_request':{}}
