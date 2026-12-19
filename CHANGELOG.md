@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 2026-12-19
+
+- Add course-workflow orchestration; all five existing skills remain individually usable.
+- Add a declarative learning-cycle workflow and locked, atomically saved course-local state.
+- Support feedback → review → remediation → learner answer → re-review → tutor → site → deploy, with explicit pauses and resumable stages.
+- Preserve original submissions and reuse existing feedback evidence validation for remediation.
+- Add isolated workflow integration tests; no real learner workflow is started by upgrading.
+
 ## 0.1.2 — 2026-12-15
 
 - Fix `gh api` issue pagination by passing GET query fields as separate typed CLI arguments instead of embedding `&` parameters in the endpoint.

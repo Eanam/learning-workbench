@@ -10,10 +10,11 @@ Learning Workbench 是面向 Codex 等本地 Agent 客户端的多技能插件�
 - **可复用工具**：不同主题、多个课时和不同题量均由配置驱动。
 - **无需额外模型 API key**：当前 Agent 执行教学和评估，脚本负责构建与数据校验。
 
-## 五个流程 skills
+## 六个流程 skills（原有五个全部保留）
 
 | Skill | 负责什么 | 示例请求 |
 |---|---|---|
+| `course-workflow` | 串联反馈、补课、再评估、下一课、网站与部署 | 用 course-workflow 同步反馈，必要时补课，然后发布下一课 |
 | `learning-workbench` | 接入课程、查看状态、选择流程 | 用 learning-workbench 开一门概率论课程 |
 | `course-tutor` | 大纲、逐课讲解、复盘、练习、总结 | 根据我的答案调整下一课 |
 | `course-site` | 教材转交互网站、保存原题快照 | 用 course-site 把课程做成网站 |
@@ -30,6 +31,29 @@ flowchart LR
     F --> G[course-feedback 核验与评估]
     G --> B
 ```
+
+## 一次调用，持续推进
+
+> 用 course-workflow 推进这门课程：同步反馈、评估，不足的先补课；我回答后重新评估，再生成下一课、构建并部署。
+
+无需逐个调用现有 skills。Agent 会按 `workflows/learning-cycle.json` 的流程执行，程序将阶段保存到课程 `.learning/workflow.json`。需要补课时展示问题并暂停；你直接在对话里回答，Agent 会保存原始答案并继续评估。下次会话说“继续课程工作流”即可恢复。
+
+```text
+feedback → 评估 → 补课 → 等待你的答案 → 再评估
+              ↘ 通过 → tutor → site → deploy
+```
+
+原有 skills 都可单独调用，workflow 是新增编排层。它由当前 Agent 驱动，不是关闭会话后还在运行的后台任务。默认只执行到本地网站；用户明确要求发布时，工作流携带本轮发布意图继续 deploy，不重复要求用户手动调用每个技能。部署失败保留阶段，成功运行和实际网页验证后才结束。
+
+开发/排查命令（正常使用只需自然语言调用 skill）：
+
+```bash
+python scripts/workflow.py start --course /path/to/course --deploy
+python scripts/workflow.py next --course /path/to/course
+python scripts/workflow.py status --course /path/to/course
+```
+
+输入补课答案、记录评估、登记教材和部署收据均由 Agent 调用对应受校验命令；详见 [course-workflow](skills/course-workflow/SKILL.md)。插件开发完成不会自动开始处理你的真实课程反馈。
 
 ## 安装
 
@@ -72,7 +96,7 @@ python3 /path/to/workspace/learning-workbench/scripts/register_workspace.py \
   --workspace /path/to/workspace --link-skills
 ```
 
-这会注册本地 marketplace，并为五个 skills 创建工作区符号链接。不要同时启用原生插件和这个回退方式，以免重复发现。
+这会注册本地 marketplace，并为六个 skills 创建工作区符号链接。不要同时启用原生插件和这个回退方式，以免重复发现。
 
 ## 快速开始
 
@@ -216,7 +240,7 @@ my-course/
   --output ../dist/learning-workbench-0.1.0.zip
 ```
 
-已验证：13 项工具测试，并通过实际只读查询验证 Issue 分页参数、多课时与不同题量、自定义题号、历史版本反馈、重复提交冲突、作者过滤、引用证据、失败构建保留旧站点、运行时搬迁后独立构建；浏览器测试覆盖草稿恢复、稳定 payload、长答案、手机布局与离线页面。
+已验证：17 项工具测试（包含完整补课循环、等待恢复、拒绝跳步、原答案保留、构建失败恢复、部署收据校验），并通过实际只读查询验证 Issue 分页参数、多课时与不同题量、自定义题号、历史版本反馈、重复提交冲突、作者过滤、引用证据、失败构建保留旧站点、运行时搬迁后独立构建；浏览器测试覆盖草稿恢复、稳定 payload、长答案、手机布局与离线页面。
 
 这些检查验证工具链，不代表实际教学效果已经获得研究验证，也不代表所有 Agent 宿主均已实测。
 
@@ -225,7 +249,7 @@ learning-workbench/
 ├── plugin.json                     # 便携插件入口
 ├── .agents/plugins/marketplace.json # Codex 分发目录
 ├── .claude-plugin/                 # Claude 兼容入口
-├── skills/                         # 五个流程 skills 与内置引擎
+├── skills/                         # 六个流程 skills 与内置引擎
 ├── scripts/                        # 通用工具、注册与打包
 ├── tests/                          # 回归与浏览器集成测试
 └── licenses/                       # 上游及第三方许可

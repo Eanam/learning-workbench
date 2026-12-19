@@ -12,7 +12,7 @@ def main():
    if not path.is_file() or path.is_symlink() or any(s in {'.git','__pycache__','.venv','dist','.learning'} for s in path.relative_to(P).parts) or path.suffix=='.pyc':continue
    z.write(path,path.relative_to(P).as_posix())
  with zipfile.ZipFile(out) as z:
-  assert 'plugin.json' in z.namelist();assert len([n for n in z.namelist() if n.endswith('/SKILL.md')])==5
+  assert 'plugin.json' in z.namelist();assert len([n for n in z.namelist() if n.endswith('/SKILL.md')])==len(list((P/'skills').glob('*/SKILL.md')))
   assert json.loads(z.read('plugin.json'))['name']=='learning-workbench'
  checksum=hashlib.sha256(out.read_bytes()).hexdigest();out.with_suffix(out.suffix+'.sha256').write_text(checksum+'  '+out.name+'\n')
  print(out);print('SHA-256:',checksum)

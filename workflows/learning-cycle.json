@@ -1,0 +1,16 @@
+{
+  "name": "learning-cycle",
+  "version": 1,
+  "initial": "sync",
+  "states": {
+    "sync": {"skill": "course-feedback", "next": ["review"], "pause": "no_feedback"},
+    "review": {"skill": "course-feedback", "next": ["remediate", "tutor", "hold"]},
+    "remediate": {"skill": "course-tutor", "next": ["waiting_answer"]},
+    "waiting_answer": {"skill": "course-tutor", "next": ["review"], "pause": "user_answer"},
+    "hold": {"skill": "course-tutor", "next": [], "pause": "user_decision"},
+    "tutor": {"skill": "course-tutor", "next": ["site"]},
+    "site": {"skill": "course-site", "next": ["deploy", "complete"]},
+    "deploy": {"skill": "course-deploy", "next": ["complete"]},
+    "complete": {"skill": null, "next": []}
+  }
+}

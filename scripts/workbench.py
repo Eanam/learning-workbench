@@ -327,8 +327,8 @@ def status(root):
         else:pending.append(path.stem)
     print(json.dumps({'course_id':c['course_id'],'lessons':[l['id'] for l in c['lessons']],'pending_reviews':pending,'reviews':reviewed},ensure_ascii=False,indent=2))
 
-def record_review(root,file):
-    root,c=load_course(root);review=read_json(Path(file));sid=review.get('submission_id','')
+def record_review(root,file,course_override=None):
+    root,c=load_course(root);c=course_override or c;review=read_json(Path(file));sid=review.get('submission_id','')
     if not re.fullmatch(r'[A-Za-z0-9-]{8,100}',sid):raise ValueError('Invalid submission ID')
     original=read_json(root/'.learning/inbox'/(sid+'.json'));p=original['payload'];validate_payload(root,c,p)
     if review.get('payload_sha256')!=original['payload_sha256']:raise ValueError('Review must cite exact payload hash')

@@ -12,6 +12,7 @@ license: MIT
 
 以本文件实际路径（若为符号链接先 resolve）向上两级得到插件根目录 P。所有脚本通过绝对路径 `python3 P/scripts/workbench.py ...` 调用；操作对象通过 `--course` 指定，不向插件安装目录写课程数据。
 
+- 一键闭环、补课后自动继续到发布：读取 [course-workflow](../course-workflow/SKILL.md)，不要让用户逐个调用 skills。
 - 新课、继续教学、学习问题：读取 [course-tutor](../course-tutor/SKILL.md)。
 - 把教材做成网站、更新已生成课时：读取 [course-site](../course-site/SKILL.md)。
 - 拉取答题、同步反馈、评估与下一步：读取 [course-feedback](../course-feedback/SKILL.md)。
